@@ -79,6 +79,10 @@ for (const x of products) {
 // ---------- shared page parts ----------
 const head = ({ title, description, canonical, depth }) => {
   const up = "../".repeat(depth);
+  if (title.length > 60) console.warn(`Title too long (${title.length} chars, max 60) for ${canonical}: ${title}`);
+  if (title.length < 30) console.warn(`Title short (${title.length} chars, min 30) for ${canonical}: ${title}`);
+  if (description.length > 160) console.warn(`Description too long (${description.length} chars, max 160) for ${canonical}: ${description}`);
+  if (description.length < 70) console.warn(`Description short (${description.length} chars, min 70) for ${canonical}: ${description}`);
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -174,9 +178,16 @@ function productPage(x, i) {
   const lo = rows[0], hi = rows[rows.length - 1];
   const us = rows.find(r => r.c === "us");
   const usLine = us ? `In the United States it starts at ${fmt("us", us.local)} (${esc(configLabel)}, before sales tax).` : `It is not sold in the US online store.`;
-  const title = `${name} price in ${n} countries`;
-  const description = `${name} list price at Apple's online store in ${n} countries, in local currency and US dollars`
-    + (us ? `: from ${fmt("us", us.local)} in the US.` : ".") + ` Checked ${monthYear(UPDATED)}.`;
+  const usPrice = us ? fmt("us", us.local) : null;
+  const h1Title = `${name} price in ${n} countries`;
+  const titleWithPrice = h1Title + (usPrice ? ` (from ${usPrice})` : "");
+  const title = titleWithPrice.length <= 60 ? titleWithPrice : h1Title;
+  let description = `${name} Apple Store prices in ${n} countries in local currency and USD`
+    + (usPrice ? `, from ${usPrice} in the US.` : ".") + ` Checked ${monthYear(UPDATED)}.`;
+  if (description.length > 160) {
+    description = `${name} prices at Apple's online store in ${n} countries`
+      + (usPrice ? `, from ${usPrice} in the US.` : ".") + ` Checked ${monthYear(UPDATED)}.`;
+  }
 
   const pct = r => {
     if (!us || r.c === "us") return "";
@@ -206,7 +217,7 @@ ${codes.map(c => { const k = ORDER.indexOf(c); return `          <tr><th scope="
   const nConfigs = gs.reduce((a, g) => a + g.list.length, 0);
   const cheapestTax = rows.find(r => C[r.c].tax !== "excluded");
 
-  return `${head({ title: `${title} · Apple Product Prices`, description, canonical: url, depth: 2 })}
+  return `${head({ title, description, canonical: url, depth: 2 })}
 ${ld(crumbsLd([["Apple Product Prices", SITE + "/"], ["By product", SITE + "/prices/"], [name, url]]))}
 </head>
 ${top(2, "")}
@@ -215,7 +226,7 @@ ${top(2, "")}
   <section class="panel">
     <div>
       <div class="eyebrow">${esc(cat.name)} · list prices · ${monthYear(UPDATED)}</div>
-      <h1>${esc(title)}</h1>
+      <h1>${esc(h1Title)}</h1>
     </div>
     <p class="lead">${esc(name)} list prices at Apple's online store in the ${n} countries that sell it, from the entry configuration to fully loaded. ${usLine} Converted to US dollars, the ${esc(configLabel)} model is cheapest in ${esc(C[lo.c].label)} (${usd(lo.usd)}${C[lo.c].tax === "excluded" ? " before sales tax" : ""})${cheapestTax && cheapestTax !== lo ? `, or ${esc(C[cheapestTax.c].label)} (${usd(cheapestTax.usd)}) among prices that include tax,` : ""} and most expensive in ${esc(C[hi.c].label)} (${usd(hi.usd)}).</p>
     <ul class="facts">
@@ -264,7 +275,7 @@ ${bottom}`;
 function hubPage() {
   const url = `${SITE}/prices/`;
   const title = `Apple prices by country: every product in ${ORDER.length} countries`;
-  const description = `List prices of ${products.length} current Apple products in the ${ORDER.length} countries with an Apple online store, with the cheapest and most expensive country for each. Checked ${monthYear(UPDATED)}.`;
+  const description = `Apple Store list prices for ${products.length} current products across ${ORDER.length} countries, showing the cheapest and priciest country for each. Checked ${monthYear(UPDATED)}.`;
   const sections = P.order.map(ck => {
     const list = products.filter(x => x.ck === ck);
     if (!list.length) return "";
@@ -282,7 +293,7 @@ ${list.map(x => {
     </div>`;
   }).filter(Boolean).join("\n\n");
 
-  return `${head({ title: `${title} · Apple Product Prices`, description, canonical: url, depth: 1 })}
+  return `${head({ title, description, canonical: url, depth: 1 })}
 ${ld(crumbsLd([["Apple Product Prices", SITE + "/"], ["By product", url]]))}
 </head>
 ${top(1, "prices")}
